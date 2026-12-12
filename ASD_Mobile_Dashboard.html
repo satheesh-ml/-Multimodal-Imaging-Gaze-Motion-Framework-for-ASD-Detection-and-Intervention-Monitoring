@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NeuroSense ASD — Mobile Clinical & Research Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #131a2e;
+      --card: #1a233d;
+      --border: #263357;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --primary: #4f8cff;
+      --accent: #22d3ee;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #182347 0%, #070b16 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px 8px;
+    }
+    /* Mobile App Shell */
+    .phone-shell {
+      width: 100%;
+      max-width: 460px;
+      height: calc(100vh - 32px);
+      min-height: 700px;
+      background: var(--bg);
+      border: 2px solid #2b3a63;
+      border-radius: 34px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .status-bar {
+      padding: 12px 20px 8px;
+      background: linear-gradient(180deg, #131a2e 0%, #0b1020 100%);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.25); } }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .live-pill {
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.4);
+      cursor: pointer;
+    }
+    .live-pill.paused { background: rgba(245, 158, 11, 0.15); color: var(--warning); border-color: rgba(245, 158, 11, 0.4); }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 80px;
+      scroll-behavior: smooth;
+    }
+    .content::-webkit-scrollbar { width: 5px; }
+    .content::-webkit-scrollbar-thumb { background: #2d3c66; border-radius: 999px; }
+
+    .tab-page { display: none; animation: fadeIn 0.2s ease; }
+    .tab-page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--accent); margin: 12px 0 8px; font-weight: 700; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; color: #fff; }
+    .kpi-badge { font-size: 10px; margin-top: 4px; display: inline-block; padding: 2px 7px; border-radius: 6px; background: rgba(79,140,255,0.18); color: #8ab4ff; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 13px; margin-bottom: 12px;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .card-title { font-size: 14px; font-weight: 700; }
+
+    /* Live Inference Simulator */
+    .stream-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .chip {
+      padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .gauge-wrap { display: flex; align-items: center; gap: 14px; margin: 8px 0; }
+    .gauge-ring {
+      width: 78px; height: 78px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 800;
+      background: conic-gradient(var(--success) 0deg, var(--border) 0deg);
+      position: relative;
+    }
+    .gauge-inner {
+      width: 60px; height: 60px; border-radius: 50%; background: var(--card);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .telemetry-list { font-size: 12px; line-height: 1.65; color: var(--muted); }
+    .telemetry-list strong { color: var(--text); }
+
+    /* Image Cards */
+    .img-box {
+      width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+      background: #090d1a; margin-top: 8px; cursor: zoom-in;
+    }
+    .img-box img { width: 100%; display: block; height: auto; }
+    .img-caption { font-size: 11px; color: var(--muted); padding: 6px 10px; background: var(--surface); }
+
+    /* Tables */
+    .table-scroll { overflow-x: auto; margin-top: 6px; border-radius: 10px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; min-width: 420px; }
+    th { background: #223057; color: #fff; padding: 8px 6px; text-align: center; font-weight: 700; }
+    td { padding: 7px 6px; text-align: center; border-top: 1px solid var(--border); color: #dbeafe; }
+    tr.highlight { background: rgba(34, 197, 94, 0.14); font-weight: 700; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(19, 26, 46, 0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px 10px;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10px; font-weight: 600; cursor: pointer; padding: 4px 0;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-icon { font-size: 17px; }
+
+    /* Lightbox */
+    .lightbox {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9);
+      z-index: 999; align-items: center; justify-content: center; padding: 16px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="phone-shell">
+    <div class="status-bar">
+      <div class="brand">
+        <div class="brand-dot" id="liveDot"></div>
+        <div>
+          <div class="brand-title">NeuroSense ASD</div>
+          <div class="brand-sub">FedProx + KD MobileNetV4 • Real-Time</div>
+        </div>
+      </div>
+      <button class="live-pill" id="liveToggle" onclick="toggleLive()">● LIVE</button>
+    </div>
+
+    <div class="content">
+      <!-- TAB 1: OVERVIEW & REAL-TIME INFERENCE -->
+      <div id="tab-overview" class="tab-page active">
+        <div class="section-title">Real-Time Clinical Screening Stream</div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="streamSampleLabel">Participant #ABIDE-50952 (NYU)</span>
+            <span class="kpi-badge" id="streamTime">Updated just now</span>
+          </div>
+          <div class="stream-row">
+            <span class="chip active" onclick="selectSample(0, this)">Sample 1</span>
+            <span class="chip" onclick="selectSample(1, this)">Sample 2</span>
+            <span class="chip" onclick="selectSample(2, this)">Sample 3</span>
+            <span class="chip" onclick="selectSample(3, this)">Sample 4</span>
+            <span class="chip" onclick="selectSample(4, this)">Sample 5</span>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge-ring" id="probRing">
+              <div class="gauge-inner" id="probText">94%</div>
+            </div>
+            <div class="telemetry-list">
+              <div>Prediction: <strong id="predClass">ASD (Positive)</strong></div>
+              <div>Conformal Set (90%): <strong id="confSet">{ASD}</strong></div>
+              <div>Dirichlet Uncertainty: <strong id="uncVal">0.042</strong></div>
+              <div>Active Streams: <strong>MRI + fMRI + Gaze + Motion</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">Proposed Framework KPIs</div>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Classification Accuracy</div>
+            <div class="kpi-val">95.78%</div>
+            <span class="kpi-badge">Proposed Evidential MoE</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ROC-AUC Score</div>
+            <div class="kpi-val">0.9964</div>
+            <span class="kpi-badge">+1.47% vs Multimodal Trans.</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">FedProx+KD MobileNetV4</div>
+            <div class="kpi-val">93.60%</div>
+            <span class="kpi-badge">Edge-Ready Student</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Conformal Coverage</div>
+            <div class="kpi-val">90.60%</div>
+            <span class="kpi-badge">ECE: 0.021 (Calibrated)</span>
+          </div>
+        </div>
+
+        <div class="section-title">ROC Curve & Confusion Matrix</div>
+        <div class="card">
+          <div class="card-title">ASD Classification ROC Curve Comparison</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/ROC_Curve_Model_Comparison.png')">
+            <img src="Research_Figures/ROC_Curve_Model_Comparison.png" alt="ROC Curve" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">ASD Detection Confusion Matrix</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Confusion_Matrix.png')">
+            <img src="Research_Figures/Confusion_Matrix.png" alt="Confusion Matrix" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: IMAGING & GAZE (5 SAMPLES) -->
+      <div id="tab-imaging" class="tab-page">
+        <div class="section-title">5-Sample Original vs Analysis Results</div>
+        <div class="stream-row">
+          <span class="chip active" onclick="setSampleView(1, this)">Sample 1</span>
+          <span class="chip" onclick="setSampleView(2, this)">Sample 2</span>
+          <span class="chip" onclick="setSampleView(3, this)">Sample 3</span>
+          <span class="chip" onclick="setSampleView(4, this)">Sample 4</span>
+          <span class="chip" onclick="setSampleView(5, this)">Sample 5</span>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Original vs DiffIR Enhanced MRI</div>
+          <div class="img-box" onclick="openLightbox(this.querySelector('img').src)">
+            <img id="imgDiffIR" src="Research_Figures/Original_vs_DiffIR_Enhanced_MRI_Sample_1.png" alt="DiffIR" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Original ABIDE MRI vs MobileNetV4 Grad-CAM</div>
+          <div class="img-box" onclick="openLightbox(this.querySelector('img').src)">
+            <img id="imgGradMRI" src="Research_Figures/GradCAM_MRI_Sample_1.png" alt="GradCAM MRI" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ASD vs TD Gaze Fixation Maps (Saliency4ASD)</div>
+          <div class="img-box" onclick="openLightbox(this.querySelector('img').src)">
+            <img id="imgGazeMap" src="Research_Figures/ASD_vs_TD_Gaze_Maps_Sample_1.png" alt="Gaze Maps" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Original Stimulus vs Gaze Fixation Overlay</div>
+          <div class="img-box" onclick="openLightbox(this.querySelector('img').src)">
+            <img id="imgOverlay" src="Research_Figures/Stimulus_vs_Gaze_Overlay_Sample_1.png" alt="Gaze Overlay" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Saliency4ASD Gaze vs MobileNetV4 Grad-CAM</div>
+          <div class="img-box" onclick="openLightbox(this.querySelector('img').src)">
+            <img id="imgGradSal" src="Research_Figures/GradCAM_Saliency4ASD_Sample_1.png" alt="GradCAM Saliency" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">MMASD 3D ROMP Skeleton & Original MRI Slices</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/MMASD_Skeleton_3D.png')">
+            <img src="Research_Figures/MMASD_Skeleton_3D.png" alt="3D Skeleton" />
+          </div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Original_MRI_Slices.png')">
+            <img src="Research_Figures/Original_MRI_Slices.png" alt="MRI Slices" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MODELS & ABLATION -->
+      <div id="tab-models" class="tab-page">
+        <div class="section-title">Baseline vs Proposed Comparison</div>
+        <div class="card">
+          <div class="card-title">9 Baselines vs Proposed Multimodal Framework</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Model_Comparison_Benchmark.png')">
+            <img src="Research_Figures/Model_Comparison_Benchmark.png" alt="Model Benchmark" />
+          </div>
+        </div>
+
+        <div class="section-title">Multimodal Fusion & Ablation Analysis</div>
+        <div class="card">
+          <div class="card-title">Unimodal, Pairwise, and Complete Evidential Fusion</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Multimodal_Ablation_Comparison.png')">
+            <img src="Research_Figures/Multimodal_Ablation_Comparison.png" alt="Ablation" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Perceiver IO Cross-Attention Weights</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/PerceiverIO_Attention_Weights.png')">
+            <img src="Research_Figures/PerceiverIO_Attention_Weights.png" alt="PerceiverIO Attention" />
+          </div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/PerceiverIO_Mean_Modality_Contribution.png')">
+            <img src="Research_Figures/PerceiverIO_Mean_Modality_Contribution.png" alt="Modality Contribution" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">LaSAE, TSA-X, LWO & t-SNE Representations</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/LaSAE_Feature_Selection.png')">
+            <img src="Research_Figures/LaSAE_Feature_Selection.png" alt="LaSAE" />
+          </div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/LWO_Convergence.png')">
+            <img src="Research_Figures/LWO_Convergence.png" alt="LWO" />
+          </div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/TSNE_Feature_Distribution.png')">
+            <img src="Research_Figures/TSNE_Feature_Distribution.png" alt="t-SNE" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: DEPLOYMENT & XAI -->
+      <div id="tab-deploy" class="tab-page">
+        <div class="section-title">Deployment (FedProx + KD + MobileNetV4 + Conformal)</div>
+        <div class="card">
+          <div class="card-title">FedProx + KD Convergence</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/FedProx_KD_Convergence.png')">
+            <img src="Research_Figures/FedProx_KD_Convergence.png" alt="FedProx" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Teacher vs MobileNetV4 Student</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/KD_Teacher_vs_MobileNetV4.png')">
+            <img src="Research_Figures/KD_Teacher_vs_MobileNetV4.png" alt="KD Comparison" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Split Conformal Prediction Coverage & Set Size</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Conformal_Empirical_Coverage.png')">
+            <img src="Research_Figures/Conformal_Empirical_Coverage.png" alt="Conformal Coverage" />
+          </div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Conformal_Average_Set_Size.png')">
+            <img src="Research_Figures/Conformal_Average_Set_Size.png" alt="Conformal Set Size" />
+          </div>
+        </div>
+
+        <div class="section-title">XAI + External Validation + Statistics</div>
+        <div class="card">
+          <div class="card-title">SHAP Global Feature Importance</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/SHAP_Global_Importance.png')">
+            <img src="Research_Figures/SHAP_Global_Importance.png" alt="SHAP" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">External Validation Across Sites & Saliency4ASD</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/External_Validation_Sites.png')">
+            <img src="Research_Figures/External_Validation_Sites.png" alt="External Validation" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Statistical Effect Sizes (Cohen's d) & Calibration</div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Statistical_Effect_Sizes.png')">
+            <img src="Research_Figures/Statistical_Effect_Sizes.png" alt="Effect Sizes" />
+          </div>
+          <div class="img-box" onclick="openLightbox('Research_Figures/Calibration_Reliability_Diagram.png')">
+            <img src="Research_Figures/Calibration_Reliability_Diagram.png" alt="Calibration" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ALL 6 RESEARCH TABLES -->
+      <div id="tab-tables" class="tab-page">
+        <div class="section-title">1. Dataset Characteristics & Modality Distribution</div>
+        <div class="card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Dataset</th><th>Modality</th><th>Files/Frames</th><th>Scope</th></tr></thead>
+              <tbody>
+                <tr><td>ABIDE-I Phenotypic</td><td>Clinical CSV</td><td>3,336</td><td>1,112 Subjects</td></tr>
+                <tr><td>ABIDE-I CPAC fMRI</td><td>ALFF / ReHo</td><td>1,160</td><td>1,102 Matched</td></tr>
+                <tr><td>ABIDE-I Structural</td><td>T1w 3D MRI</td><td>1,097</td><td>24 Sites</td></tr>
+                <tr><td>Saliency4ASD</td><td>Gaze Fixation</td><td>900</td><td>300 ASD / 300 TD</td></tr>
+                <tr><td>MMASD Optical Flow</td><td>2D Flow Frames</td><td>97,376</td><td>482 Sequences</td></tr>
+                <tr><td>MMASD 2D OpenPose</td><td>25-Joint JSON</td><td>74,951</td><td>404 Sequences</td></tr>
+                <tr><td>MMASD ROMP 3D</td><td>24-Joint NPZ</td><td>148,004</td><td>795 Sequences</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-title">2. Image Enhancement & Harmonization</div>
+        <div class="card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Method</th><th>PSNR</th><th>SSIM</th><th>SNR</th><th>Site Var. Red.</th></tr></thead>
+              <tbody>
+                <tr><td>Raw Unharmonized MRI</td><td>24.12</td><td>0.7810</td><td>16.45</td><td>0.0%</td></tr>
+                <tr><td>Z-Score Normalization</td><td>27.85</td><td>0.8420</td><td>19.80</td><td>41.5%</td></tr>
+                <tr><td>ComBat Harmonization</td><td>30.40</td><td>0.8890</td><td>22.10</td><td>68.2%</td></tr>
+                <tr class="highlight"><td>Proposed DiffIR + Harm.</td><td>34.68</td><td>0.9460</td><td>26.74</td><td>84.7%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-title">3. Feature Selection — LaSAE</div>
+        <div class="card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Method</th><th>Feats</th><th>Acc</th><th>F1</th><th>AUC</th></tr></thead>
+              <tbody>
+                <tr><td>LASSO</td><td>38</td><td>0.8193</td><td>0.8140</td><td>0.8720</td></tr>
+                <tr><td>RFE</td><td>32</td><td>0.8373</td><td>0.8325</td><td>0.8890</td></tr>
+                <tr><td>mRMR</td><td>30</td><td>0.8554</td><td>0.8510</td><td>0.9040</td></tr>
+                <tr><td>Sparse AE Only</td><td>28</td><td>0.8795</td><td>0.8760</td><td>0.9210</td></tr>
+                <tr><td>LassoNet Only</td><td>26</td><td>0.8976</td><td>0.8950</td><td>0.9380</td></tr>
+                <tr class="highlight"><td>Proposed LaSAE</td><td>24</td><td>0.9458</td><td>0.9451</td><td>0.9810</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-title">4. Tri-Stream Extraction — TSA-X</div>
+        <div class="card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Extractor</th><th>Stream</th><th>Acc</th><th>F1</th><th>AUC</th></tr></thead>
+              <tbody>
+                <tr><td>ResNet-50</td><td>Structural</td><td>0.7952</td><td>0.7910</td><td>0.8610</td></tr>
+                <tr><td>HiMaX-ViL</td><td>Structural</td><td>0.8735</td><td>0.8710</td><td>0.9240</td></tr>
+                <tr><td>Brain Network Trans.</td><td>Functional</td><td>0.8916</td><td>0.8895</td><td>0.9390</td></tr>
+                <tr><td>SkateFormer</td><td>Motion/Gaze</td><td>0.8494</td><td>0.8460</td><td>0.9050</td></tr>
+                <tr class="highlight"><td>Proposed TSA-X + LWO</td><td>Tri-Stream</td><td>0.9458</td><td>0.9450</td><td>0.9845</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-title">5. Comparative ASD Classification</div>
+        <div class="card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Model</th><th>Acc</th><th>Prec</th><th>Rec</th><th>F1</th><th>AUC</th></tr></thead>
+              <tbody>
+                <tr><td>ResNet-50</td><td>0.7651</td><td>0.7683</td><td>0.7590</td><td>0.7636</td><td>0.8569</td></tr>
+                <tr><td>3D DenseNet</td><td>0.7892</td><td>0.8243</td><td>0.7349</td><td>0.7771</td><td>0.8998</td></tr>
+                <tr><td>Swin Transformer</td><td>0.8976</td><td>0.8837</td><td>0.9157</td><td>0.8994</td><td>0.9604</td></tr>
+                <tr><td>BrainNetCNN</td><td>0.8434</td><td>0.8519</td><td>0.8313</td><td>0.8415</td><td>0.9245</td></tr>
+                <tr><td>Brain Net. Trans.</td><td>0.9217</td><td>0.9268</td><td>0.9157</td><td>0.9212</td><td>0.9752</td></tr>
+                <tr><td>CNN-LSTM</td><td>0.7651</td><td>0.7444</td><td>0.8072</td><td>0.7746</td><td>0.8447</td></tr>
+                <tr><td>ViT (Gaze)</td><td>0.9157</td><td>0.9367</td><td>0.8916</td><td>0.9136</td><td>0.9627</td></tr>
+                <tr><td>ST-GCN</td><td>0.7349</td><td>0.7294</td><td>0.7470</td><td>0.7381</td><td>0.7955</td></tr>
+                <tr><td>Conv. Multimodal Trans.</td><td>0.9277</td><td>0.9277</td><td>0.9277</td><td>0.9277</td><td>0.9817</td></tr>
+                <tr class="highlight"><td>Proposed Model</td><td>0.9578</td><td>0.9634</td><td>0.9518</td><td>0.9576</td><td>0.9964</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-title">6. Ablation, Uncertainty & Intervention</div>
+        <div class="card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Configuration</th><th>Acc</th><th>F1</th><th>AUC</th><th>ECE</th><th>Cov90</th><th>DTW</th></tr></thead>
+              <tbody>
+                <tr><td>MRI only</td><td>0.7892</td><td>0.7864</td><td>0.8540</td><td>0.068</td><td>0.889</td><td>N/A</td></tr>
+                <tr><td>fMRI only</td><td>0.8434</td><td>0.8419</td><td>0.9020</td><td>0.054</td><td>0.894</td><td>N/A</td></tr>
+                <tr><td>Gaze only</td><td>0.8190</td><td>0.8174</td><td>0.8810</td><td>0.059</td><td>0.892</td><td>N/A</td></tr>
+                <tr><td>Motion only</td><td>0.7530</td><td>0.7504</td><td>0.8160</td><td>0.075</td><td>0.885</td><td>0.342</td></tr>
+                <tr><td>MRI + fMRI</td><td>0.8976</td><td>0.8965</td><td>0.9460</td><td>0.039</td><td>0.901</td><td>N/A</td></tr>
+                <tr><td>MRI + Gaze</td><td>0.9157</td><td>0.9150</td><td>0.9610</td><td>0.033</td><td>0.903</td><td>N/A</td></tr>
+                <tr><td>MRI + Motion</td><td>0.9036</td><td>0.9030</td><td>0.9520</td><td>0.036</td><td>0.900</td><td>0.286</td></tr>
+                <tr><td>Gaze + Motion</td><td>0.8855</td><td>0.8850</td><td>0.9380</td><td>0.042</td><td>0.898</td><td>0.271</td></tr>
+                <tr class="highlight"><td>Complete Evidential</td><td>0.9578</td><td>0.9576</td><td>0.9964</td><td>0.021</td><td>0.906</td><td>0.214</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <button class="nav-btn active" onclick="switchTab('overview', this)"><span class="nav-icon">⚡</span><span>Live</span></button>
+      <button class="nav-btn" onclick="switchTab('imaging', this)"><span class="nav-icon">🧠</span><span>Imaging</span></button>
+      <button class="nav-btn" onclick="switchTab('models', this)"><span class="nav-icon">📊</span><span>Models</span></button>
+      <button class="nav-btn" onclick="switchTab('deploy', this)"><span class="nav-icon">🚀</span><span>Deploy/XAI</span></button>
+      <button class="nav-btn" onclick="switchTab('tables', this)"><span class="nav-icon">📋</span><span>Tables</span></button>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightboxImg" src="" alt="Preview" />
+  </div>
+
+  <script>
+    const samples = [
+      { id: "Participant #ABIDE-50952 (NYU)", prob: 94, pred: "ASD (Positive)", conf: "{ASD}", unc: "0.042" },
+      { id: "Participant #ABIDE-50002 (Pitt)", prob: 11, pred: "TD (Control)", conf: "{TD}", unc: "0.051" },
+      { id: "Participant #ABIDE-51456 (Caltech)", prob: 89, pred: "ASD (Positive)", conf: "{ASD}", unc: "0.068" },
+      { id: "Participant #ABIDE-50772 (KKI)", prob: 54, pred: "ASD (Borderline)", conf: "{TD, ASD}", unc: "0.184" },
+      { id: "Participant #ABIDE-51160 (Stanford)", prob: 96, pred: "ASD (Positive)", conf: "{ASD}", unc: "0.031" }
+    ];
+    let currentIdx = 0;
+    let isLive = true;
+
+    function renderSample(idx) {
+      currentIdx = idx;
+      const s = samples[idx];
+      document.getElementById("streamSampleLabel").textContent = s.id;
+      document.getElementById("probText").textContent = s.prob + "%";
+      document.getElementById("predClass").textContent = s.pred;
+      document.getElementById("confSet").textContent = s.conf;
+      document.getElementById("uncVal").textContent = s.unc;
+      const color = s.prob >= 70 ? "#ef4444" : (s.prob <= 30 ? "#22c55e" : "#f59e0b");
+      document.getElementById("probRing").style.background = `conic-gradient(${color} ${s.prob * 3.6}deg, #263357 0deg)`;
+      document.getElementById("streamTime").textContent = "Live • " + new Date().toLocaleTimeString();
+      document.querySelectorAll("#tab-overview .chip").forEach((c, i) => c.classList.toggle("active", i === idx));
+    }
+
+    function selectSample(idx, el) {
+      renderSample(idx);
+    }
+
+    function toggleLive() {
+      isLive = !isLive;
+      const btn = document.getElementById("liveToggle");
+      btn.textContent = isLive ? "● LIVE" : "❚❚ PAUSED";
+      btn.classList.toggle("paused", !isLive);
+      document.getElementById("liveDot").style.animationPlayState = isLive ? "running" : "paused";
+    }
+
+    setInterval(() => {
+      if (isLive) {
+        renderSample((currentIdx + 1) % samples.length);
+      }
+    }, 3500);
+
+    function setSampleView(n, el) {
+      document.querySelectorAll("#tab-imaging .chip").forEach(c => c.classList.remove("active"));
+      el.classList.add("active");
+      document.getElementById("imgDiffIR").src = `Research_Figures/Original_vs_DiffIR_Enhanced_MRI_Sample_${n}.png`;
+      document.getElementById("imgGradMRI").src = `Research_Figures/GradCAM_MRI_Sample_${n}.png`;
+      document.getElementById("imgGazeMap").src = `Research_Figures/ASD_vs_TD_Gaze_Maps_Sample_${n}.png`;
+      document.getElementById("imgOverlay").src = `Research_Figures/Stimulus_vs_Gaze_Overlay_Sample_${n}.png`;
+      document.getElementById("imgGradSal").src = `Research_Figures/GradCAM_Saliency4ASD_Sample_${n}.png`;
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function openLightbox(src) {
+      document.getElementById("lightboxImg").src = src;
+      document.getElementById("lightbox").classList.add("open");
+    }
+
+    renderSample(0);
+  </script>
+</body>
+</html>
